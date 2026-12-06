@@ -2,7 +2,7 @@
 
 El código Django vive en backend/, así que antes de cargar Django se agrega
 esa carpeta al path (lo mismo que hace manage.py en local).
-Vercel lo encuentra por `[tool.vercel] entrypoint` en pyproject.toml.
+Vercel lo encuentra por WSGI_APPLICATION (settings.py) = "vercel_wsgi.application".
 """
 import os
 import sys
