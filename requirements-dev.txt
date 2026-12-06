@@ -1,0 +1,8 @@
+# Dependencias de pruebas y desarrollo (no viajan a producción).
+-r requirements.txt
+
+pytest>=8.0
+pytest-django>=4.8
+factory-boy>=3.3
+pytest-cov>=4.1
+freezegun>=1.4

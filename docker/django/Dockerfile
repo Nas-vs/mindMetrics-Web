@@ -21,8 +21,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Capa de dependencias — se cachea si requirements.txt no cambia
-COPY requirements.txt /app/requirements.txt
-RUN pip install --upgrade pip && pip install -r /app/requirements.txt
+COPY requirements.txt requirements-dev.txt /app/
+RUN pip install --upgrade pip && pip install -r /app/requirements-dev.txt
 
 # Copia diferida del código (la imagen final se construye en docker-compose con bind mount)
 COPY . /app

@@ -1,43 +1,51 @@
-name: Despliegue MindMetrics en Producción
+name: Deploy a producción
 
+# Cada merge a main: chequeos -> migraciones en Supabase -> deploy en Vercel.
+# Las migraciones van ANTES del deploy para que el código nuevo nunca
+# encuentre una base de datos desactualizada.
 on:
   push:
-    branches:
-      - main  
+    branches: [main]
+  workflow_dispatch:   # botón "Run workflow" para desplegar a mano
+
+# Nunca dos despliegues a la vez; si llega otro, espera su turno.
+concurrency:
+  group: production
+  cancel-in-progress: false
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
-    name: Desplegar en AWS
+    name: Migrar y desplegar
+    needs: ci
     runs-on: ubuntu-latest
-
+    env:
+      # Conexión de Supabase en modo SESIÓN (puerto 5432 del pooler),
+      # que funciona con IPv4 y admite migraciones.
+      DATABASE_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+      # Las migraciones no usan la SECRET_KEY real; esta solo evita el error
+      # de arranque. La clave real vive únicamente en Vercel.
+      DJANGO_SECRET_KEY: solo-para-ejecutar-migraciones-en-ci
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Obtener el código del repositorio
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Ejecutar comandos de despliegue vía SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - uses: actions/setup-python@v5
         with:
-          host: ${{ secrets.SERVER_IP }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: 22
-          script: |
-            echo "Conectado al servidor de producción..."
-            
-            # 1. Entrar a la carpeta del proyecto en el servidor
-            cd ~/mindMetrics
-            
-            # 2. Descargar los últimos cambios limpios desde la rama protegida
-            git pull origin main
-            
-            # 3. Reconstruir los contenedores de Docker en caliente (sin tirar la DB)
-            echo "Reconstruyendo contenedores de Docker..."
-            docker compose up -d --build web_ia
-            
-            # 4. Ejecutar migraciones automáticas por si cambiaron modelos
-            docker compose exec -T web_ia python manage.py migrate --noinput
-            
-            # 5. Recolectar archivos estáticos para WhiteNoise
-            docker compose exec -T web_ia python manage.py collectstatic --noinput
-            
-            echo "¡Despliegue finalizado con éxito en producción!"
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Tablas de dominio (idempotente) y migraciones
+        run: |
+          python manage.py create_domain_tables
+          python manage.py migrate --noinput
+
+      - name: Desplegar en Vercel (producción)
+        run: npx --yes vercel@latest deploy --prod --yes --token "${{ secrets.VERCEL_TOKEN }}"

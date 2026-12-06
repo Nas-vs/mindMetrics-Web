@@ -1,0 +1,23 @@
+[project]
+name = "mindmetrics"
+version = "2.0.0"
+description = "Psicoingenieros | MindMetrics: plataforma web de salud mental"
+requires-python = ">=3.12,<3.13"
+# Solo dependencias de EJECUCIÓN (lo que viaja a Vercel).
+# Mantener sincronizado con requirements.txt (lo usa Docker).
+dependencies = [
+    "Django>=4.2,<5.0",
+    "psycopg[binary]>=3.1.8",
+    "python-decouple==3.8",
+    "django-otp>=1.5.4",
+    "qrcode[pil]>=7.4",
+    "django-axes>=6.4",
+    "argon2-cffi>=23.1",
+    "whitenoise>=6.6",
+    "django-anymail>=10.3",
+    "requests>=2.31",
+]
+
+[tool.vercel]
+# vercel_wsgi.py agrega backend/ al path y expone `application`.
+entrypoint = "vercel_wsgi:application"

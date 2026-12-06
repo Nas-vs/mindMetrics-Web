@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "functions": {
+    "vercel_wsgi.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{postgres/**,docker/**,nginx/**,scripts/**,logs/**,reports/**,docs/**,**/tests/**,**/*.md,docker-compose.yml,Dockerfile}"
+    }
+  }
+}

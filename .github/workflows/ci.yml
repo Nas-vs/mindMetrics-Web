@@ -1,0 +1,94 @@
+name: CI
+
+# Corre en cada Pull Request (y en cada push a una rama que tenga PR abierto).
+# deploy.yml lo reutiliza (workflow_call) antes de desplegar a producción.
+# También se puede lanzar a mano desde la pestaña Actions.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    name: Chequeos de Django
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: mindmetrics_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mindmetrics_ci
+      DEBUG: "False"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Generar una SECRET_KEY temporal para el chequeo
+        run: echo "DJANGO_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" >> "$GITHUB_ENV"
+
+      - name: Chequeo de configuración de producción
+        run: python manage.py check --deploy
+
+      - name: Verificar que no faltan migraciones
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Crear tablas de dominio y aplicar migraciones (BD limpia)
+        run: |
+          python manage.py create_domain_tables
+          python manage.py migrate --noinput
+
+  tests:
+    name: Pruebas (pytest)
+    runs-on: ubuntu-latest
+    # TEMPORAL: los tests aún no se han validado en CI. Mientras esta línea
+    # exista, si fallan se muestran en rojo pero NO bloquean el despliegue.
+    # Cuando pasen en verde, borra esta línea para que sí bloqueen.
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: mindmetrics_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mindmetrics_ci
+      DEBUG: "True"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Ejecutar pytest
+        working-directory: backend
+        run: pytest

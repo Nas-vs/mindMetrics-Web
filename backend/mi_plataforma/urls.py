@@ -4,9 +4,26 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 from django.contrib.auth import views as auth_views
+from django.db import connection
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
 from usuarios.forms import CustomPasswordResetForm
 
+
+@never_cache
+def healthz(request):
+    """Chequeo de salud: confirma que la app responde y que la BD contesta.
+
+    Lo usa el workflow keepalive.yml para que Supabase (plan gratis) no
+    pause el proyecto por inactividad.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return JsonResponse({"status": "ok"})
+
+
 urlpatterns = [
+    path("healthz/", healthz, name="healthz"),
     path("admin/", admin.site.urls),
 
     # --- Autenticacion, 2FA y dashboard ---
