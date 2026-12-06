@@ -59,3 +59,9 @@ htmlcov/
 # ─── Otros ────────────────────────────────────────────────────────────────────
 .claude/
 git status.txt
+# ─── Datos y despliegue ───────────────────────────────────────────────────────
+# Los CSV del dataset se guardan fuera del repo (ver README).
+postgres/*.csv
+.env.local
+.env.*.local
+.vercel/

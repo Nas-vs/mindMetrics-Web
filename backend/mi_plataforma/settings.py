@@ -1,22 +1,33 @@
 from datetime import timedelta
 from pathlib import Path
-from decouple import config
-import os
+from urllib.parse import parse_qsl, unquote, urlparse
+
+from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BASE_DIR.parent
 
 # ─── Secret / Debug ───────────────────────────────────────────────────────────
-SECRET_KEY = config(
-    "DJANGO_SECRET_KEY",
-    default="django-insecure-preview-key-cambiar-en-produccion",
-)
-DEBUG = config("DEBUG", default=True, cast=bool)
+# Seguro por defecto: si falta una variable en producción, la app NO arranca
+# en modo inseguro. Para desarrollo local, poner DEBUG=True en el .env.
+DEBUG = config("DEBUG", default=False, cast=bool)
+
+SECRET_KEY = config("DJANGO_SECRET_KEY", default="")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "django-insecure-solo-para-desarrollo-local"
+    else:
+        raise ImproperlyConfigured(
+            "Falta DJANGO_SECRET_KEY. Defínela como variable de entorno "
+            "(o usa DEBUG=True solo en desarrollo local)."
+        )
+
 ALLOWED_HOSTS = config(
     "DJANGO_ALLOWED_HOSTS",
-    default="*",
-    cast=lambda v: [h.strip() for h in v.split(",")],
+    default="localhost,127.0.0.1,[::1]",
+    cast=Csv(),
 )
 
 # ─── Installed Apps ───────────────────────────────────────────────────────────
@@ -52,6 +63,9 @@ INSTALLED_APPS = [
 #   - AxesMiddleware DEBE ir al final.
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Sirve /static/ fuera de Vercel (Docker local con DEBUG=False, etc.).
+    # En Vercel los estáticos salen del CDN y este middleware casi no actúa.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -86,16 +100,50 @@ TEMPLATES = [
 WSGI_APPLICATION = "mi_plataforma.wsgi.application"
 
 # ─── Database ─────────────────────────────────────────────────────────────────
-DATABASES = {
-    "default": {
+# Dos formas de configurarla:
+#   1. DATABASE_URL (producción / Supabase):
+#        postgresql://USUARIO:CLAVE@HOST:PUERTO/BASE?sslmode=require
+#      Si la clave tiene caracteres especiales (@ : / # ?), van codificados
+#      en URL (por ejemplo @ -> %40).
+#   2. Variables DB_* sueltas (Docker local, como antes).
+def _database_from_url(url: str) -> dict:
+    parsed = urlparse(url)
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")) or "postgres",
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "",
+        "PORT": str(parsed.port or 5432),
+        "OPTIONS": dict(parse_qsl(parsed.query)),
+    }
+
+
+_DATABASE_URL = config("DATABASE_URL", default="")
+if _DATABASE_URL:
+    _default_db = _database_from_url(_DATABASE_URL)
+else:
+    _default_db = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": config("DB_NAME", default="BD_MindMetrics"),
         "USER": config("DB_USER", default="postgres"),
         "PASSWORD": config("DB_PASSWORD", default="clave123"),
         "HOST": config("DB_HOST", default="db"),
         "PORT": config("DB_PORT", default="5432"),
+        "OPTIONS": {},
     }
-}
+
+# En serverless cada instancia abre su conexión: no se reutilizan entre
+# peticiones (0 = cerrar al terminar cada request).
+_default_db["CONN_MAX_AGE"] = config("DB_CONN_MAX_AGE", default=0, cast=int)
+
+# Pooler de Supabase en modo transacción (puerto 6543): no soporta
+# prepared statements ni cursores del lado del servidor.
+if _default_db["PORT"] == "6543" or config("DB_TRANSACTION_POOLER", default=False, cast=bool):
+    _default_db["OPTIONS"]["prepare_threshold"] = None
+    _default_db["DISABLE_SERVER_SIDE_CURSORS"] = True
+
+DATABASES = {"default": _default_db}
 
 # ─── Authentication backends ──────────────────────────────────────────────────
 # django-axes debe ir PRIMERO para interceptar intentos fallidos.
@@ -163,34 +211,61 @@ SESSION_COOKIE_AGE = 1800          # 30 min en segundos
 SESSION_SAVE_EVERY_REQUEST = True  # reinicia el contador con cada request
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False  # persiste aunque se cierre el tab
 
-# settings.py
-# En lugar del backend SMTP, le decimos que pinte los correos en la terminal
-#EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = config('EMAIL_USER', default=None) 
-EMAIL_HOST_PASSWORD = config('EMAIL_PASS', default=None)
+# ─── Correo ───────────────────────────────────────────────────────────────────
+# Prioridad:
+#   1. BREVO_API_KEY definida  -> API HTTP de Brevo (producción).
+#   2. EMAIL_BACKEND definido  -> el que se indique (p. ej. SMTP).
+#   3. Nada definido           -> consola: los correos se imprimen en la
+#                                 terminal (desarrollo local, sin claves).
+BREVO_API_KEY = config("BREVO_API_KEY", default="")
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
+else:
+    EMAIL_BACKEND = config(
+        "EMAIL_BACKEND",
+        default="django.core.mail.backends.console.EmailBackend",
+    )
+    EMAIL_HOST = config("EMAIL_HOST", default="smtp.gmail.com")
+    EMAIL_PORT = config("EMAIL_PORT", default=587, cast=int)
+    EMAIL_USE_TLS = config("EMAIL_USE_TLS", default=True, cast=bool)
+    EMAIL_HOST_USER = config("EMAIL_USER", default="")
+    EMAIL_HOST_PASSWORD = config("EMAIL_PASS", default="")
 
-# Dirección emisora oficial visible para el usuario caleño
-DEFAULT_FROM_EMAIL = f'Soporte MindMetrics <{EMAIL_HOST_USER}>'
-# ─── Seguridad (activar en producción cuando DEBUG=False) ─────────────────────
+# Dirección emisora visible para el usuario. Debe ser una cuenta o un dominio
+# que el proveedor de correo pueda autenticar (ver DEPLOY.md, sección Correo).
+DEFAULT_FROM_EMAIL = config(
+    "DEFAULT_FROM_EMAIL",
+    default="Soporte MindMetrics <webmaster@localhost>",
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# ─── HTTPS / proxies ──────────────────────────────────────────────────────────
+# Vercel (y antes Nginx) termina el TLS y avisa con X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Producción en Vercel: https://*.vercel.app (y el dominio propio, si se usa).
+CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
+
+# ─── Seguridad (activa automáticamente cuando DEBUG=False) ───────────────────
 if not DEBUG:
-    SECURE_SSL_REDIRECT = True
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     X_FRAME_OPTIONS = "DENY"
 
-# HTTPS
-CSRF_TRUSTED_ORIGINS = [
-    'https://mindmetrics.cloud',
-    'https://www.mindmetrics.cloud',
-]
-
-# X-Forwarded-Proto que envía Nginx para saber si la sesión es segura (HTTPS)
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+# Todo a la consola (stdout), que es lo que Vercel muestra en "Logs".
+# Sin esto, con DEBUG=False Django no imprime los errores 500.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": config("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}

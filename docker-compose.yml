@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-BD_MindMetrics}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-clave123}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/02_create_tables.sql:/docker-entrypoint-initdb.d/01_create_tables.sql
@@ -30,6 +30,8 @@ services:
     working_dir: /app
     command: bash -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     environment:
+      # Desarrollo local: DEBUG activo y correos impresos en la terminal.
+      DEBUG: ${DEBUG:-True}
       DB_NAME: ${DB_NAME:-BD_MindMetrics}
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-clave123}
