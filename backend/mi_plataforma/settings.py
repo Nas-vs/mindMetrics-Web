@@ -189,15 +189,17 @@ USE_I18N = True
 USE_TZ = True
 
 # ─── Login / Logout ───────────────────────────────────────────────────────────
-LOGIN_URL = "/login_step1/"
+LOGIN_URL = "login_step1"          # nombre de la URL (/login/), no la ruta
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/"
 
 # ─── Static / Media ───────────────────────────────────────────────────────────
 STATIC_URL = "/static/"
+# Los PDF de backend/recursos/ NO van aquí: los sirve la vista
+# descargar_recurso (con login). Si se agregan como estáticos, collectstatic
+# publicaría también los .py de esa carpeta.
 STATICFILES_DIRS = [
     PROJECT_DIR / "frontend" / "static",
-    ("recursos", PROJECT_DIR / "backend" / "recursos"),
 ]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 

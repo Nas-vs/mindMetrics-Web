@@ -1,12 +1,12 @@
 name: CI
 
-# Corre en cada Pull Request y en cada push a ramas distintas de main.
+# Corre en cada Pull Request (y en cada push a una rama que tenga PR abierto).
 # deploy.yml lo reutiliza (workflow_call) antes de desplegar a producción.
+# También se puede lanzar a mano desde la pestaña Actions.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_call:
+  workflow_dispatch:
 
 jobs:
   checks:

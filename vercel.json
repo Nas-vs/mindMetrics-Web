@@ -6,7 +6,7 @@
   "functions": {
     "vercel_wsgi.py": {
       "maxDuration": 30,
-      "excludeFiles": "{postgres/**,docker/**,nginx/**,scripts/**,logs/**,reports/**,docs/**,frontend/static/**,backend/staticfiles/**,**/tests/**,**/*.md,docker-compose.yml,Dockerfile}"
+      "excludeFiles": "{postgres/**,docker/**,nginx/**,scripts/**,logs/**,reports/**,docs/**,**/tests/**,**/*.md,docker-compose.yml,Dockerfile}"
     }
   }
 }
