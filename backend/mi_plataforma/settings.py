@@ -97,7 +97,11 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "mi_plataforma.wsgi.application"
+# Vercel detecta Django por manage.py y busca el archivo que indica esta
+# variable desde la RAÍZ del repo. vercel_wsgi.py (en la raíz) agrega backend/
+# al path y carga la app. runserver también lo usa; Docker/gunicorn usa
+# mi_plataforma.wsgi directamente (ver docker/django/Dockerfile).
+WSGI_APPLICATION = "vercel_wsgi.application"
 
 # ─── Database ─────────────────────────────────────────────────────────────────
 # Dos formas de configurarla:
