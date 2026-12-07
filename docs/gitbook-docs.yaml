@@ -1,0 +1,12 @@
+$schema: https://api.gitbook.com/gitbook-docs.yaml
+site:
+  title: Manual de Usuario MindMetrics
+  structure:
+    - type: space
+      key: manual-usuario
+      title: Manual de Usuario
+      path: manual
+      default: true
+      content:
+        directory: ./manual-usuario
+        language: es
