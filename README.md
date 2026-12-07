@@ -41,9 +41,8 @@
 
 ## 📘 Manual de usuario
 
-- **Versión navegable en GitHub:** [docs/manual-usuario/](docs/manual-usuario/)
 - **PDF:** [Descargar el manual en PDF](https://github.com/Nas-vs/mindMetrics-Web/raw/main/docs/manual-usuario/assets/Manual_de_Usuario_MindMetrics.pdf)
-- **Versión web (GitBook):** próximamente
+- **Versión web (GitBook):** [Manual versión web](https://nas-5.gitbook.io/manual-de-usuario-mindmetrics/)
 
 ---
 
