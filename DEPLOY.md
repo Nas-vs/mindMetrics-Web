@@ -128,8 +128,8 @@ docker compose up --build
 - **Keep-alive**: `keepalive.yml` llama a `/healthz/` cada 3 días para que Supabase no pause
   el proyecto. GitHub apaga los workflows programados tras 60 días sin actividad en el repo:
   si pasa, reactivarlo en la pestaña Actions.
-- **Pruebas**: el job de pytest tiene `continue-on-error: true` mientras se validan.
-  Cuando pase en verde, borrar esa línea en `ci.yml` para que los tests bloqueen el deploy.
+- **Pruebas**: el job de pytest es obligatorio: si un test falla, el CI queda en rojo y
+  `deploy.yml` no despliega. Para correrlas en local: `cd backend && pytest` (Python 3.12).
 - **Migraciones**: solo cambios aditivos en cada deploy (agregar columnas/tablas). Para borrar
   una columna: primero un deploy que deje de usarla, luego otro que la elimine.
 - **Dependencias**: están en `requirements.txt` (Docker) y en `pyproject.toml` (Vercel).

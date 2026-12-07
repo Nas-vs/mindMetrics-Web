@@ -57,10 +57,6 @@ jobs:
   tests:
     name: Pruebas (pytest)
     runs-on: ubuntu-latest
-    # TEMPORAL: los tests aún no se han validado en CI. Mientras esta línea
-    # exista, si fallan se muestran en rojo pero NO bloquean el despliegue.
-    # Cuando pasen en verde, borra esta línea para que sí bloqueen.
-    continue-on-error: true
     services:
       postgres:
         image: postgres:15
