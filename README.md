@@ -18,7 +18,7 @@
 **MindMetrics** es una plataforma de salud mental predictiva y preventiva orientada al monitoreo y análisis automatizado de variables comportamentales en la población adulta de la ciudad de Santiago de Cali. El sistema combina el desarrollo web robusto con un módulo analítico experto para mitigar brechas de acceso en el bienestar emocional.
 
 - **Aplicación en producción:** https://mind-metrics-web.vercel.app
-- **Manual de usuario:** <!-- TODO: reemplazar por el enlace al manual de usuario --> _pendiente de publicar_
+- **Manual de usuario:** [Manual versión web](https://nas-5.gitbook.io/manual-de-usuario-mindmetrics/)
 
 ### ✨ Características Principales
 * **Seguridad Multi-Factor:** Autenticación de doble factor (2FA) integrada nativamente mediante algoritmos TOTP y códigos de respaldo.
