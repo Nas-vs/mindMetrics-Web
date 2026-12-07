@@ -6,6 +6,10 @@ name: Deploy a producción
 on:
   push:
     branches: [main]
+    # Los cambios que solo tocan documentación no despliegan la app.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:   # botón "Run workflow" para desplegar a mano
 
 # Nunca dos despliegues a la vez; si llega otro, espera su turno.
