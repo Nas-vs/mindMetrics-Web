@@ -88,17 +88,17 @@ class TestBackupCodes:
 class TestRateLimiting:
 
     def test_axes_blocks_after_failure_limit(self, client, settings):
-        """6 intentos fallidos consecutivos deben disparar django-axes (limit=5)."""
+        """Al superar el límite de intentos fallidos, django-axes bloquea el acceso."""
         UserFactory(email="rate@mindmetrics.test", password="S3guroPassw0rd!")
-        for _ in range(settings.AXES_FAILURE_LIMIT + 1):
+        for _ in range(settings.AXES_FAILURE_LIMIT):
             client.post(
                 reverse("login_step1"),
                 data={"email": "rate@mindmetrics.test", "password": "wrong"},
             )
-        # Tras superar el límite, el siguiente intento debe ser bloqueado (403).
+        # Ya bloqueado: ni siquiera la contraseña correcta permite entrar.
         resp = client.post(
             reverse("login_step1"),
             data={"email": "rate@mindmetrics.test", "password": "S3guroPassw0rd!"},
         )
-        assert resp.status_code in (403, 200)
-        # 403 si axes bloquea con su backend; 200 si renderiza template lockout.
+        assert resp.status_code == 429  # Too Many Requests (plantilla locked_out.html)
+        assert "_auth_user_id" not in client.session

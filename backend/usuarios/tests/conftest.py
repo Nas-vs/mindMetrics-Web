@@ -6,6 +6,8 @@ from django.test import Client
 from django_otp.oath import totp
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from usuarios.views import CONSENT_SESSION_KEY
+
 from .factories import (
     ConfirmedTOTPDeviceFactory,
     StaticDeviceFactory,
@@ -36,6 +38,18 @@ def user_with_backup_codes(db):
     add_static_token(sd, token="back0001ab")
     add_static_token(sd, token="back0002cd")
     return u
+
+
+@pytest.fixture
+def client_with_consent(client: Client, db):
+    """Cliente anónimo que ya aceptó el consentimiento informado.
+
+    La vista de registro redirige a /consentimiento/ si la sesión no lo tiene.
+    """
+    session = client.session
+    session[CONSENT_SESSION_KEY] = True
+    session.save()
+    return client
 
 
 @pytest.fixture
